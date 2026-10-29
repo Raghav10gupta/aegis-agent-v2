@@ -1,0 +1,14 @@
+# Runtime dependencies
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.7
+pypdf>=4.2
+python-multipart>=0.0.9
+PyYAML>=6.0
+sqlparse>=0.5
+bashlex>=0.18
+
+# Test-only: pytest, plus the transport Starlette's TestClient needs
+# (starlette >= 1.10 switched from httpx to httpx2).
+pytest>=8.0
+httpx2>=2.0

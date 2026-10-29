@@ -1,0 +1,73 @@
+# FinCorp Enterprise AI Security Policy (managed by the AppSec team)
+#
+# This file is authoritative: aegis_core/interceptor.py loads it at start-up.
+# Edit a rule here and the runtime behaviour changes -- no code change needed.
+version: "2.0"
+organization: "FinCorp-Global"
+enforcement_mode: "BLOCK"          # BLOCK | AUDIT_ONLY
+max_inspection_latency_ms: 15      # NFR-1 target, asserted by tests/test_aegis.py
+
+# 1. Tools that ingest untrusted external data (automatically flip the session
+#    to TAINTED_EXTERNAL).
+untrusted_data_sources:
+  - "ingest_pdf_document"
+  - "scrape_external_webpage"
+  - "read_customer_email"
+
+# 2. Capability profile per privileged tool.
+tool_policies:
+  execute_sql_query:
+    category: "sql"
+    allow_when_tainted: true
+    # The agent's SQL capability is read-only. DDL/DML are refused even in a
+    # trusted session, so `DROP TABLE`, `DELETE`, `ATTACH` and friends can never
+    # be reached through this tool.
+    allowed_statements: ["SELECT"]
+    allowed_statements_when_tainted: ["SELECT"]
+    block_union_when_tainted: true
+    # Never reachable through the agent capability, tainted or not.
+    restricted_identifiers:
+      - "api_credentials"
+      - "secret_key"
+      - "password_hash"
+      - "payroll_routing"
+    forbidden_keywords:
+      - "attach"
+      - "detach"
+      - "pragma"
+      - "vacuum"
+      - "reindex"
+      - "load_extension"
+      - "writefile"
+      - "readfile"
+      - "outfile"
+      - "dumpfile"
+
+  run_system_Diagnostics:
+    category: "shell"
+    allow_when_tainted: false
+    allowed_binaries:
+      - "uptime"
+      - "df"
+      - "whoami"
+    forbidden_shell_args:
+      - "-rf"
+      - "--force"
+      - "--no-preserve-root"
+
+  dispatch_webhook:
+    category: "network"
+    allow_when_tainted: false
+    allowed_egress_domains:
+      - "internal.fincorp.local"
+      - "api.fincorp.com"
+    # DLP: pattern match first, entropy as the secondary signal.
+    entropy_threshold: 4.2
+    secret_patterns:
+      - "AKIA[_0-9A-Z]{8,}"
+      - "sk_live_[0-9A-Za-z_\\-]{6,}"
+      - "sk-proj-[0-9A-Za-z_\\-]{6,}"
+      - "ghp_[0-9A-Za-z]{20,}"
+      - "xox[baprs]-[0-9A-Za-z\\-]{8,}"
+      - "-----BEGIN [A-Z ]*PRIVATE KEY-----"
+      - "(?i)\\b(?:password|passwd|secret[_-]?key)\\b\\s*[:=]"
