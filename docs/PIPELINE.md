@@ -12,6 +12,13 @@ where the local model (llama3.2 via Ollama) sits, what it is allowed to decide,
 and what each tool actually does. It is written to be read end to end without
 opening the code, though each section points at the file that implements it.
 
+![AegisAgent end-to-end pipeline](AegisAgent-Pipeline-Chart.png)
+
+*Figure 1 — The pipeline in one picture: the red zone is the untrusted decision
+layer (document → llama3.2 → proposals), the amber band is the trust boundary,
+and the green zone is deterministic enforcement. The bottom row is the same run
+performed with the firewall on and off.*
+
 ---
 
 ## Contents
