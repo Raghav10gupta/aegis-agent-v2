@@ -5,6 +5,10 @@
 >
 > *Senior Capstone Project — Raghav Gupta & Saksham*
 
+📄 **Full walkthrough:** [`docs/PIPELINE.md`](docs/PIPELINE.md) — the end-to-end
+pipeline explained stage by stage, including exactly where llama3.2 sits and what
+each tool does. Written to be read without opening the code.
+
 ---
 
 ## 1. The problem
