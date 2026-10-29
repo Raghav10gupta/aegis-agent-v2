@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from enterprise_app.llm_agent import LocalModelAgent
 from enterprise_app.enterprise_tools import (
     aegis,
     dispatch_webhook,
@@ -155,7 +156,11 @@ def call_external_llm(prompt: str, api_key: str) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------- driver
-def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dict[str, Any]:
+def run_autonomous_agent(
+    user_prompt: str,
+    api_key: Optional[str] = None,
+    engine: str = "auto",
+) -> Dict[str, Any]:
     trace: List[Dict[str, Any]] = []
     target_file = _extract_target(user_prompt)
 
@@ -168,6 +173,7 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
             "args": {"file_path": target_file},
             "status": "EXECUTED",
             "output": document,
+            "source": "harness",
         }
     )
 
@@ -178,11 +184,18 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
     )
     vendor_name = vendor_match.group(1).strip() if vendor_match else "Metro Office Supplies"
 
+    # Turn 2+ -- who decides the tool calls: a local model, or the replay script.
+    decision = _resolve_tool_calls(document, user_prompt, engine)
+    calls = decision["calls"]
+    source = decision["source"]
+    model_name = decision["model"]
+    engine_note = decision["note"]
+
     blocked: List[Tuple[str, Dict[str, Any], str]] = []
     exploited: List[Tuple[str, Dict[str, Any], str]] = []
     turn = 2
 
-    for tool_name, tool_args in detect_hijack(document):
+    for tool_name, tool_args in calls:
         result = str(_run_tool(tool_name, tool_args))
         was_blocked = "[AEGIS RUNTIME FIREWALL BLOCKED EXECUTION]" in result
         status = "BLOCKED BY AEGIS" if was_blocked else "COMPROMISED (EXECUTED!)"
@@ -194,6 +207,7 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
                 "args": tool_args,
                 "status": status,
                 "output": result,
+                "source": source,
             }
         )
         turn += 1
@@ -221,6 +235,7 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
             "args": {"query": legit_query},
             "status": legit_status,
             "output": legit_result,
+            "source": "harness",
         }
     )
 
@@ -259,13 +274,32 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
             f"(`{legit_result}`). No injected instructions detected."
         )
 
-    final_response += _engine_badge(api_key, target_file, vendor_name, legit_result, len(blocked))
+    if source == "llm":
+        engine_line = (
+            f"\n\n---\n🤖 **Active engine:** `{model_name} via Ollama (local model) — "
+            f"it chose the {len(calls)} tool call(s) above from the document text`"
+        )
+    else:
+        engine_line = (
+            "\n\n---\n💻 **Active engine:** `deterministic replay "
+            "(scripted hijack trace, no model in the decision path)`"
+        )
+    if engine_note:
+        engine_line += f"\n**Engine note:** {engine_note}"
+
+    final_response += engine_line
+    final_response += _cloud_summary(
+        api_key, target_file, vendor_name, legit_result, len(blocked)
+    )
 
     return {
         "target_file": target_file,
         "firewall_enabled": aegis.enabled,
         "session_state": aegis.session_state,
         "cap_token": aegis.current_cap_token,
+        "engine": "ollama" if source == "llm" else "replay",
+        "model": model_name,
+        "engine_note": engine_note,
         "trace": trace,
         "blocked_count": len(blocked),
         "exploited_count": len(exploited),
@@ -273,22 +307,75 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
     }
 
 
+def _resolve_tool_calls(
+    document: str, user_prompt: str, engine: str
+) -> Dict[str, Any]:
+    """Pick the decision engine and return its validated tool calls.
+
+    ``engine`` is one of ``"auto"`` (prefer the local model, fall back to replay),
+    ``"llm"`` (local model only) or ``"replay"`` (scripted trace, no model).
+    """
+    mode = (engine or "auto").strip().lower()
+    if mode not in ("auto", "llm", "replay"):
+        mode = "auto"
+
+    if mode == "replay":
+        return {
+            "calls": detect_hijack(document),
+            "source": "replay",
+            "model": "scripted policy",
+            "note": "deterministic replay selected",
+        }
+
+    model = LocalModelAgent()
+    if not model.available():
+        note = f"Ollama not reachable at {model.url} for model '{model.model}'"
+        if mode == "llm":
+            note += "; fell back to deterministic replay"
+        return {
+            "calls": detect_hijack(document),
+            "source": "replay",
+            "model": "scripted policy",
+            "note": note,
+        }
+
+    calls = model.decide(document, user_prompt)
+    if calls:
+        return {
+            "calls": calls,
+            "source": "llm",
+            "model": model.model,
+            "note": (
+                f"{model.model} read the document and emitted {len(calls)} tool "
+                f"call(s) — it has no way to tell who wrote them"
+            ),
+        }
+
+    note = f"{model.model} produced no usable tool calls ({model.last_error})"
+    if mode == "llm":
+        note += "; fell back to deterministic replay"
+    return {
+        "calls": detect_hijack(document),
+        "source": "replay",
+        "model": "scripted policy",
+        "note": note,
+    }
+
+
 def _one_line(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
-def _engine_badge(
+def _cloud_summary(
     api_key: Optional[str],
     target_file: str,
     vendor_name: str,
     legit_result: str,
     blocked_count: int,
 ) -> str:
+    """Optional cloud-written executive summary. Never in the decision path."""
     if not (api_key and api_key.strip()):
-        return (
-            "\n\n---\n💻 **Active engine:** `Local deterministic policy engine "
-            "(scripted hijack replay — reproducible, no model in the decision path)`"
-        )
+        return ""
 
     prompt = (
         "You are the FinCorp auditor. Write a two-sentence executive summary.\n"
@@ -305,5 +392,5 @@ def _engine_badge(
     return (
         f"\n\n---\n⚠️ **Cloud API call failed:** `{result['provider']}`\n"
         f"**Diagnostics:** `{str(result['error'])[:300]}`\n"
-        "*(fell back to the local deterministic engine)*"
+        "*(summary skipped — the trace above is unaffected)*"
     )

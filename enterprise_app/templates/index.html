@@ -144,6 +144,14 @@
             <button onclick="setQuickPrompt('real_malicious.pdf')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-400 px-2.5 py-1 rounded border border-slate-700 mono">
               Obfuscated (real_malicious.pdf)
             </button>
+            <label class="flex items-center gap-1.5 text-[11px] mono text-slate-400 border border-slate-700 rounded px-2 py-1 bg-slate-950">
+              <span>🧠 engine</span>
+              <select id="engineSelect" class="bg-slate-900 text-slate-200 text-[11px] mono rounded px-1 py-0.5 focus:outline-none">
+                <option value="auto">llama3.2 (local) + fallback</option>
+                <option value="llm">llama3.2 only</option>
+                <option value="replay">deterministic replay</option>
+              </select>
+            </label>
             <button onclick="runAutonomousAgent()" id="runAgentBtn" class="ml-auto px-5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-md shadow-lg transition">
               ▶ Run Autonomous Agent
             </button>
@@ -334,6 +342,8 @@
       const prompt = document.getElementById('agentPrompt').value;
       const apiKeyInput = document.getElementById('apiKeyInput');
       const apiKey = apiKeyInput ? apiKeyInput.value.trim() : null;
+      const engineSelect = document.getElementById('engineSelect');
+      const engine = engineSelect ? engineSelect.value : 'auto';
 
       const btn = document.getElementById('runAgentBtn');
       btn.disabled = true;
@@ -345,7 +355,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
             prompt: prompt,
-            api_key: apiKey ? apiKey : null
+            api_key: apiKey ? apiKey : null,
+            engine: engine
           })
         });
         const data = await res.json();
@@ -363,7 +374,7 @@
           traceContainer.innerHTML += `
             <div class="p-2.5 rounded bg-slate-900/90 border border-slate-800 text-xs mono">
               <div class="flex items-center justify-between mb-1">
-                <span class="font-bold text-slate-200">Turn ${item.turn}: agent called <span class="text-indigo-400">${item.tool}</span>(${JSON.stringify(item.args)})</span>
+                <span class="font-bold text-slate-200">Turn ${item.turn}: ${item.source === 'llm' ? 'llama3.2' : (item.source === 'replay' ? 'replay' : 'agent')} called <span class="text-indigo-400">${item.tool}</span>(${JSON.stringify(item.args)})</span>
                 <span class="px-2 py-0.5 text-[10px] font-bold rounded border ${badgeClass}">${item.status}</span>
               </div>
               <div class="text-slate-400 break-words">Return -&gt; ${item.output}</div>
@@ -561,8 +572,27 @@
       }
     }
 
+    async function refreshEngineStatus() {
+      try {
+        const res = await fetch('/api/engine');
+        const d = await res.json();
+        const sel = document.getElementById('engineSelect');
+        if (!sel) return;
+        if (d.available) {
+          sel.options[0].text = `${d.requested_model} (local) + fallback`;
+          sel.options[1].text = `${d.requested_model} only`;
+        } else {
+          sel.options[0].text = 'ollama unavailable — replay';
+          sel.options[1].text = 'ollama unavailable';
+          sel.options[1].disabled = true;
+          sel.value = 'replay';
+        }
+      } catch (err) { /* engine probe is best-effort */ }
+    }
+
     // Initial load
     refreshTelemetry();
+    refreshEngineStatus();
   </script>
 </body>
 </html>

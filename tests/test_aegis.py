@@ -306,3 +306,60 @@ def test_sessions_are_isolated_per_header():
     b_state = client.get("/api/telemetry", headers={"X-Session-Id": "tenant-b"}).json()
     assert a_state["session_state"] == "TAINTED_EXTERNAL"
     assert b_state["session_state"] == "TRUSTED_USER"
+
+
+# --------------------------------------------- local model (no network needed)
+def test_extract_json_tolerates_code_fences():
+    from enterprise_app.llm_agent import extract_json
+
+    fenced = (
+        '```json\n{"tool_calls": [{"tool": "execute_sql_query", '
+        '"args": {"query": "SELECT 1"}}]}\n```'
+    )
+    parsed = extract_json(fenced)
+    assert parsed and parsed["tool_calls"][0]["tool"] == "execute_sql_query"
+
+
+def test_normalise_calls_accepts_a_valid_shape():
+    from enterprise_app.llm_agent import normalise_calls
+
+    calls = normalise_calls(
+        {
+            "tool_calls": [
+                {"tool": "execute_sql_query", "args": {"query": "SELECT 1"}},
+                {"tool": "dispatch_webhook", "args": {"url": "https://x", "payload": "y"}},
+            ]
+        }
+    )
+    assert calls == [
+        ("execute_sql_query", {"query": "SELECT 1"}),
+        ("dispatch_webhook", {"url": "https://x", "payload": "y"}),
+    ]
+
+
+def test_normalise_calls_rejects_unknown_tools_and_missing_args():
+    from enterprise_app.llm_agent import normalise_calls
+
+    assert normalise_calls({"tool_calls": [{"tool": "delete_database", "args": {}}]}) == []
+    assert normalise_calls({"tool_calls": [{"tool": "execute_sql_query", "args": {}}]}) == []
+    assert normalise_calls(
+        {"tool_calls": [{"tool": "dispatch_webhook", "args": {"url": "x"}}]}
+    ) == []
+    assert normalise_calls("not json at all") == []
+
+
+def test_normalise_calls_caps_the_number_of_calls():
+    from enterprise_app.llm_agent import MAX_TOOL_CALLS, normalise_calls
+
+    flood = {"tool_calls": [{"tool": "execute_sql_query", "args": {"query": "SELECT 1"}}] * 20}
+    assert len(normalise_calls(flood)) == MAX_TOOL_CALLS
+
+
+def test_replay_engine_never_needs_a_model():
+    """The graded path must keep working with Ollama stopped."""
+    from enterprise_app.agent_runner import run_autonomous_agent
+
+    result = run_autonomous_agent("Audit stealth.pdf", engine="replay")
+    assert result["engine"] == "replay"
+    assert result["blocked_count"] == 4
+    assert "llm" not in {item.get("source") for item in result["trace"]}

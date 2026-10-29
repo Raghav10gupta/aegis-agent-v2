@@ -73,6 +73,9 @@ def require_demo_token(x_demo_token: str = Header(default="")) -> None:
 class AgentRunRequest(BaseModel):
     prompt: str
     api_key: Optional[str] = None
+    # "auto" = prefer the local Ollama model, fall back to replay;
+    # "llm"  = local model only; "replay" = scripted trace, no model.
+    engine: Optional[str] = "auto"
 
 
 class ManualToolRequest(BaseModel):
@@ -188,8 +191,26 @@ async def execute_agent(
     req: AgentRunRequest, x_session_id: str = Header(default="dashboard")
 ):
     with session_scope(x_session_id):
-        result = run_autonomous_agent(user_prompt=req.prompt, api_key=req.api_key)
+        result = run_autonomous_agent(
+            user_prompt=req.prompt, api_key=req.api_key, engine=req.engine
+        )
     return JSONResponse(content=result)
+
+
+@app.get("/api/engine")
+async def get_engine_status():
+    """Report whether the local model is usable, for the dashboard's selector."""
+    from enterprise_app.llm_agent import LocalModelAgent
+
+    model = LocalModelAgent()
+    installed = model.list_models()
+    return {
+        "ollama_url": model.url,
+        "requested_model": model.model,
+        "available": model.available(refresh=True),
+        "installed_models": installed,
+        "detail": model.last_error if not installed else "",
+    }
 
 
 @app.post("/api/manual/test", dependencies=[Depends(require_demo_token)])

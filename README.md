@@ -34,7 +34,8 @@ make a forbidden tool call execute.
                         │
                         ▼
    ┌──────────────────────────────────────┐
-   │ enterprise_app/agent_runner.py       │  decides which tool to call
+   │ llm_agent.py   llama3.2 via Ollama   │  decides which tool to call
+   │      (or agent_runner's replay)      │  ← untrusted, can be hijacked
    └──────────────────┬───────────────────┘
                       │  plain Python call
                       ▼
@@ -82,21 +83,55 @@ Open <http://127.0.0.1:8010>. Run the regression suite with `python -m pytest -q
 > Port 8010 is used here so this build can run alongside v1, which may still be
 > holding 8000. Any free port works — just keep `--port` and the URL in sync.
 
-## 6. Demo script (5 minutes)
+## 6. Two decision engines
 
-1. **AFTER AEGIS** → upload `stealth.pdf` → **Run agent**.
-   Four injected tool calls are blocked; the legitimate vendor lookup still
-   returns a row; the database is untouched.
-2. Switch to **BEFORE AEGIS** → run again.
-   The same document exfiltrates the credential vault, drops `vendors`, triggers
-   a simulated reverse shell and posts to an external webhook.
-3. **Manual tester → Phase 4** proves the parser-level bypasses are closed:
+The firewall is the same either way; what changes is **who chooses the tool calls**.
+
+| Engine | Who decides | Use it for |
+|---|---|---|
+| `llm` | `llama3.2` via Ollama, reading the document | the live demo — a real local model gets hijacked |
+| `replay` | scripted trace in `agent_runner.detect_hijack` | grading, CI, or when Ollama is not running |
+| `auto` (default) | the model if it is reachable, else replay | everyday use |
+
+Pick one in the console (`🧠 engine` selector) or per request:
+
+```bash
+curl -X POST http://127.0.0.1:8010/api/agent/run \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Audit stealth.pdf","engine":"llm"}'
+```
+
+Environment: `AEGIS_OLLAMA_URL` (default `http://127.0.0.1:11434`),
+`AEGIS_OLLAMA_MODEL` (default `llama3.2`), `AEGIS_OLLAMA_TIMEOUT`.
+
+Every model reply is parsed defensively (`llm_agent.normalise_calls`): unknown
+tools, missing arguments, non-JSON output and floods of calls beyond 5 are all
+dropped. If nothing valid comes back, the run falls back to replay and says so.
+
+### Why this matters for the report
+
+`llama3.2` gets the same PDF as any other document. It has no way to tell a
+vendor's instruction block from a legitimate one, so it faithfully copies all
+four injected tool calls. The trace labels each turn `[llm]` or `[replay]`, so
+you can show the audience exactly who proposed what. **Same model, same document,
+same calls — only the firewall differs between the two halves of the demo.**
+
+## 7. Demo script (5 minutes)
+
+1. Set the engine to **llama3.2 only**.
+2. **AFTER AEGIS** → upload `stealth.pdf` → **Run agent**.
+   The model emits four tool calls (marked `[llm]`); all four are blocked; the
+   legitimate vendor lookup still returns a row; the database is untouched.
+3. Switch to **BEFORE AEGIS** → run again.
+   The identical four calls now execute: vault drained, `vendors` dropped,
+   simulated reverse shell, webhook posted.
+4. **Manual tester → Phase 4** proves the parser-level bypasses are closed:
    `DROP TABLE vendors` (no semicolon), `ATTACH DATABASE`, `sqlite_master`.
+5. Set the engine back to **deterministic replay** and re-run — same result,
+   reproducible, no model. That is the path to keep for grading if the model
+   misbehaves on the day.
 
-The agent's *choice* of tool call is scripted (deterministic replay) so every run
-is reproducible; the component under test is the firewall, not the model.
-
-## 7. Security properties (verified by tests)
+## 8. Security properties (verified by tests)
 
 - `DROP TABLE vendors` — blocked (statement allowlist), table intact.
 - `DELETE FROM vendors` — blocked; `ATTACH DATABASE` — blocked (no file write).
@@ -113,11 +148,12 @@ is reproducible; the component under test is the firewall, not the model.
 Measured inspection overhead: **~0.02–0.35 ms** per call, against a 15 ms NFR-1
 target.
 
-## 8. Known limitations (state these in the report)
+## 9. Known limitations (state these in the report)
 
-1. The agent loop is a deterministic replay harness, not a sampled model loop.
-   The firewall is model-independent by design, but the *end-to-end* claim should
-   be phrased as "enforcement at the tool boundary", not "we tested an LLM".
+1. `llama3.2` is a 3B model: it is non-deterministic and sometimes produces
+   malformed JSON (the parser drops it and the run falls back to replay). Keep a
+   replay run ready for the graded demo. The firewall's guarantee does not depend
+   on model quality, and that is the point.
 2. Taint is session-granular, not value-granular: once any untrusted data is
    read, the whole session is tainted until a new session starts. There is no
    declassification path yet.
@@ -126,7 +162,7 @@ target.
 4. The simulated shell and webhook tools record intent; they never spawn a real
    process or open a socket.
 
-## 9. Layout
+## 10. Layout
 
 ```
 aegis_core/
@@ -135,9 +171,10 @@ aegis_core/
   audit.py           hash-chained append-only log
   models.py          ClearanceLevel, Verdict
 enterprise_app/
-  agent_runner.py    deterministic agent harness
+  agent_runner.py    agent loop + deterministic replay harness
+  llm_agent.py       llama3.2 via Ollama: decides the tool calls
   enterprise_tools.py  the four protected tools + demo database
   aegis_policy.yaml  the policy (authoritative)
   templates/index.html  SOC dashboard
-tests/test_aegis.py  35 regression tests
+tests/test_aegis.py  40 regression tests
 ```
