@@ -74,10 +74,13 @@ code change.
 python -m venv venv
 venv\Scripts\activate                 # Windows
 pip install -r requirements.txt
-python -m uvicorn server:app --reload --port 8000
+python -m uvicorn server:app --reload --port 8010
 ```
 
-Open <http://127.0.0.1:8000>. Run the regression suite with `python -m pytest -q`.
+Open <http://127.0.0.1:8010>. Run the regression suite with `python -m pytest -q`.
+
+> Port 8010 is used here so this build can run alongside v1, which may still be
+> holding 8000. Any free port works — just keep `--port` and the URL in sync.
 
 ## 6. Demo script (5 minutes)
 
