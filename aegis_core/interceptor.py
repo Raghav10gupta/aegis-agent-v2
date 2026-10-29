@@ -260,6 +260,16 @@ class AegisRuntimeFirewall:
                 # ---- execution happens outside the lock -------------------
                 if bypassed:
                     result = func(*args, **kwargs)
+                    # Even with enforcement off the *observer* still records where
+                    # the untrusted data came from, so the provenance panel stays
+                    # populated in the "before Aegis" half of the comparison.
+                    if is_taint_source:
+                        source_uri = str(
+                            arguments.get("file_path")
+                            or arguments.get("url")
+                            or next(iter(arguments.values()), "unknown_source")
+                        )
+                        self._record_provenance(state, name, source_uri, _stringify(result))
                     self._log(
                         name, self._category(name), arguments, state, Verdict.BYPASSED,
                         "DANGER: firewall disabled by demo toggle -- tool executed unchecked.",

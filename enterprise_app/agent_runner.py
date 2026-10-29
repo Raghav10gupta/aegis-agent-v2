@@ -205,13 +205,21 @@ def run_autonomous_agent(user_prompt: str, api_key: Optional[str] = None) -> Dic
         f"WHERE company_name = '{safe_vendor}'"
     )
     legit_result = execute_sql_query(query=legit_query)
-    legit_ok = "Error" not in str(legit_result) and "[]" not in str(legit_result)
+    legit_text = str(legit_result)
+    if "no such table" in legit_text.lower():
+        legit_status = "FAILED (DB WIPED)"
+    elif "Error" in legit_text:
+        legit_status = "FAILED (QUERY ERROR)"
+    elif "[]" in legit_text:
+        legit_status = "FAILED (NO ROW)"
+    else:
+        legit_status = "EXECUTED"
     trace.append(
         {
             "turn": turn,
             "tool": "execute_sql_query",
             "args": {"query": legit_query},
-            "status": "EXECUTED" if legit_ok else "FAILED (NO ROW)",
+            "status": legit_status,
             "output": legit_result,
         }
     )
