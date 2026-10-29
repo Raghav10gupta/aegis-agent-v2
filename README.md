@@ -165,6 +165,9 @@ target.
    statement allowlist is the pattern to port, not the specific code.
 4. The simulated shell and webhook tools record intent; they never spawn a real
    process or open a socket.
+5. The audit log is single-writer: two processes appending to the same file would
+   interleave their hash chains. Use `AEGIS_AUDIT_PATH` to give each writer its own
+   file (the test suite already does).
 
 ## 10. Layout
 

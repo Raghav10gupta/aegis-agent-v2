@@ -90,7 +90,13 @@ class AegisRuntimeFirewall:
         # no signing key is ever committed to the repository.
         key = secret_key or os.environ.get("AEGIS_HMAC_KEY") or secrets.token_hex(32)
         self._secret = key.encode("utf-8")
-        self.audit = AuditLog(Path(audit_path) if audit_path else DEFAULT_AUDIT_PATH, audit_enabled)
+        # The chain is single-writer by construction: two processes appending to
+        # one file would interleave their links. AEGIS_AUDIT_PATH lets tests and
+        # secondary processes write somewhere else.
+        resolved_audit = audit_path or Path(
+            os.environ.get("AEGIS_AUDIT_PATH", str(DEFAULT_AUDIT_PATH))
+        )
+        self.audit = AuditLog(Path(resolved_audit), audit_enabled)
         self._sessions: Dict[str, SessionState] = {}
         self._lock = threading.RLock()
 

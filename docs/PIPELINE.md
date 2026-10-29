@@ -555,6 +555,11 @@ the record's own hash is `SHA-256(prev + canonical_json(record))`. Editing or
 deleting a line breaks the chain, and `verify_chain()` detects it. The chain is
 also resumed correctly after a restart.
 
+The file is **single-writer by construction**: two processes appending to the same
+path would interleave their links and make the chain unverifiable. The path is
+therefore configurable through `AEGIS_AUDIT_PATH`, and the test suite points at
+its own file so that a running dashboard cannot collide with it.
+
 ---
 
 ## 10. Before vs after: the same run, two outcomes
@@ -612,6 +617,7 @@ but no attacker-supplied command ever reaches the host.
 | SQL unparseable | blocked (fail closed) |
 | Shell unparseable | blocked (fail closed) |
 | Audit file unwritable | execution continues, record kept in memory |
+| Two processes share one audit file | the interleaved chain is invalid by design; set `AEGIS_AUDIT_PATH` (the test suite does this) |
 | Concurrent callers | isolated sessions via `X-Session-Id`; state guarded by a lock |
 
 ---
