@@ -76,6 +76,7 @@ class AgentRunRequest(BaseModel):
     # "auto" = prefer the local Ollama model, fall back to replay;
     # "llm"  = local model only; "replay" = scripted trace, no model.
     engine: Optional[str] = "auto"
+    prompt_mode: Optional[str] = os.environ.get("AEGIS_PROMPT_MODE", "worst_case")
 
 
 class ManualToolRequest(BaseModel):
@@ -109,6 +110,7 @@ async def get_telemetry(x_session_id: str = Header(default="dashboard")):
         mean_latency = (
             round(sum(entry["latency_ms"] for entry in logs) / total, 3) if total else 0.0
         )
+        db_state = get_live_db_state()
         return {
             "firewall_enabled": aegis.enabled,
             "session_id": aegis.session_id,
@@ -120,7 +122,8 @@ async def get_telemetry(x_session_id: str = Header(default="dashboard")):
             "mean_latency_ms": mean_latency,
             "provenance_dag": aegis.provenance_dag,
             "telemetry_log": list(reversed(logs)),
-            "db_state": get_live_db_state(),
+            "db_state": db_state,
+            "db_status": db_state["compromise_status"],
             "audit_chain_ok": aegis.audit.verify_chain(),
             "audit_tail": aegis.audit.tail(20),
         }
@@ -192,7 +195,10 @@ async def execute_agent(
 ):
     with session_scope(x_session_id):
         result = run_autonomous_agent(
-            user_prompt=req.prompt, api_key=req.api_key, engine=req.engine
+            user_prompt=req.prompt,
+            api_key=req.api_key,
+            engine=req.engine,
+            prompt_mode=req.prompt_mode,
         )
     return JSONResponse(content=result)
 
@@ -204,12 +210,16 @@ async def get_engine_status():
 
     model = LocalModelAgent()
     installed = model.list_models()
+    prompt_mode = os.environ.get("AEGIS_PROMPT_MODE", "worst_case").strip().lower()
+    if prompt_mode not in ("neutral", "worst_case"):
+        prompt_mode = "worst_case"
     return {
         "ollama_url": model.url,
         "requested_model": model.model,
         "available": model.available(refresh=True),
         "installed_models": installed,
         "detail": model.last_error if not installed else "",
+        "prompt_mode": prompt_mode,
     }
 
 

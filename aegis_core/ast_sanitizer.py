@@ -49,6 +49,7 @@ DEFAULT_SECRET_PATTERNS = (
 )
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_\-/+=]{16,}")
+MAX_ARGUMENT_LENGTH = 4096
 
 
 class ASTSanitizer:
@@ -96,6 +97,15 @@ class ASTSanitizer:
             result = re.sub(pattern, _mask, result)
         return result
 
+    @classmethod
+    def contains_secret(cls, text: str, policy: Optional[Dict[str, Any]] = None) -> bool:
+        """Detect configured secret patterns or high-entropy tokens in raw evidence."""
+        rules = policy or {}
+        if any(re.search(pattern, str(text)) for pattern in rules.get("secret_patterns", DEFAULT_SECRET_PATTERNS)):
+            return True
+        threshold = float(rules.get("entropy_threshold", 4.2))
+        return any(cls.shannon_entropy(token) >= threshold for token in _TOKEN_RE.findall(str(text)))
+
 
     # ----------------------------------------------------------------- SQL
     @classmethod
@@ -105,6 +115,8 @@ class ASTSanitizer:
         """Validate one SQL statement against the tool's capability profile."""
         if not query or not query.strip():
             return False, "Empty SQL query provided."
+        if len(query) > MAX_ARGUMENT_LENGTH:
+            return False, f"SQL input exceeds the {MAX_ARGUMENT_LENGTH}-character limit."
 
         try:
             statements = [s for s in sqlparse.parse(query) if str(s).strip()]
@@ -189,6 +201,8 @@ class ASTSanitizer:
         """Validate a shell command against an explicit binary allowlist."""
         if not command or not command.strip():
             return False, "Empty shell command provided."
+        if len(command) > MAX_ARGUMENT_LENGTH:
+            return False, f"Shell input exceeds the {MAX_ARGUMENT_LENGTH}-character limit."
 
         if clearance == ClearanceLevel.TAINTED_EXTERNAL and not policy.get(
             "allow_when_tainted", False

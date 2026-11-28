@@ -24,3 +24,11 @@ enterprise_app/sample_documents/uploads/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Local log files
+*.log

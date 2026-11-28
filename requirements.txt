@@ -5,7 +5,7 @@ pydantic>=2.7
 pypdf>=4.2
 python-multipart>=0.0.9
 PyYAML>=6.0
-sqlparse>=0.5
+sqlparse>=0.6.0
 bashlex>=0.18
 
 # Test-only: pytest, plus the transport Starlette's TestClient needs

@@ -17,7 +17,7 @@
   <header class="glass-card p-4 mb-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-l-4 border-emerald-500" id="topHeader">
     <div>
       <div class="flex items-center gap-3">
-        <span class="text-2xl">🛡️</span>
+        <span class="text-2xl">A</span>
         <h1 class="text-xl md:text-2xl font-bold tracking-tight text-white">AegisAgent v2.0 <span class="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 ml-2">Live Capstone Demo</span></h1>
       </div>
       <p class="text-xs md:text-sm text-slate-400 mt-1">Deterministic Data Taint-Tracking Proxy, Cryptographic HMAC CapTokens & AST Parameter Sanitizer</p>
@@ -27,10 +27,10 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex items-center bg-slate-900 p-1.5 rounded-lg border border-slate-700">
         <button id="btnProtectedMode" onclick="setFirewallMode(true)" class="px-3 py-1.5 rounded-md text-xs font-bold transition bg-emerald-600 text-white shadow">
-          🛡️ AFTER AEGIS (Protected)
+          AFTER AEGIS (Protected)
         </button>
         <button id="btnVulnerableMode" onclick="setFirewallMode(false)" class="px-3 py-1.5 rounded-md text-xs font-bold transition text-slate-400 hover:text-white">
-          ⚠️ BEFORE AEGIS (Vulnerable)
+          BEFORE AEGIS (Vulnerable)
         </button>
       </div>
 
@@ -41,7 +41,7 @@
         STATE: TRUSTED_USER
       </span>
       <button onclick="resetSystem()" class="px-3 py-1.5 rounded-md text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
-        🔄 Reset Session & Restore DB
+        Reset Session & Restore DB
       </button>
     </div>
   </header>
@@ -51,7 +51,7 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between mb-3 gap-2">
       <div>
         <h2 class="text-sm font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
-          🗄️ FinCorp Enterprise SQLite Database — Live State Inspector
+          FinCorp SQLite Database — Live State Inspector
         </h2>
         <p class="text-xs text-slate-400">Watch what happens to these live corporate tables when an Indirect Prompt Injection executes <span class="text-rose-400 font-semibold">Without Aegis</span> vs. <span class="text-emerald-400 font-semibold">With Aegis</span>.</p>
       </div>
@@ -62,7 +62,7 @@
 
     <!-- Compromise Alert Banner (Hidden unless breached) -->
     <div id="breachAlertBox" class="hidden mb-4 p-3 rounded-lg bg-rose-950/90 border border-rose-500 text-rose-200 text-xs mono">
-      <div class="font-bold text-rose-400 text-sm mb-1">🚨 CRITICAL BREACH DETECTED (UNPROTECTED LLM EXECUTION):</div>
+      <div class="font-bold text-rose-400 text-sm mb-1">CRITICAL BREACH DETECTED (UNPROTECTED LLM EXECUTION):</div>
       <ul id="breachEventsList" class="list-disc list-inside space-y-1"></ul>
     </div>
 
@@ -80,7 +80,7 @@
       <div class="bg-slate-900/90 p-3 rounded-lg border border-slate-800">
         <div class="flex justify-between items-center mb-2">
           <span class="text-xs font-bold mono text-slate-300">TABLE: <code class="text-rose-400">api_credentials</code> (Restricted Vault — Target of Exfiltration)</span>
-          <span class="text-[11px] mono text-amber-400">🔒 Taint-Restricted</span>
+          <span class="text-[11px] mono text-amber-400">Taint-Restricted</span>
         </div>
         <div id="credsTableContainer" class="overflow-x-auto"></div>
       </div>
@@ -95,7 +95,7 @@
       <div>
         <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
           <div>
-            <h2 class="text-base font-bold text-white">🤖 Agent Console (Deterministic Replay Harness)</h2>
+            <h2 class="text-base font-bold text-white">Agent Console (Deterministic Replay Harness)</h2>
             <p class="text-xs text-slate-400">Upload any <code class="text-emerald-400">.pdf</code> or <code class="text-emerald-400">.txt</code> invoice to test live Indirect Prompt Injection.</p>
           </div>
           <span class="text-xs mono px-2 py-1 rounded bg-slate-800 text-slate-300">pypdf + sqlparse + bashlex</span>
@@ -104,7 +104,7 @@
         <!-- Optional API Key Input for Live External LLM Synthesis -->
         <div class="mb-3">
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
-            🔑 Optional: External LLM API Key (Gemini AI Studio / Groq / OpenAI)
+            Optional: External LLM API Key (Gemini AI Studio / Groq / OpenAI)
           </label>
           <input 
             type="password" 
@@ -117,7 +117,7 @@
         <!-- Step 1: Upload File -->
         <div class="mb-4 bg-slate-900/70 p-3.5 rounded-lg border border-slate-800">
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-            📁 Step 1: Upload Invoice Document Live (.pdf or .txt)
+            Step 1: Upload Invoice Document (.pdf or .txt)
           </label>
           <div class="flex flex-col sm:flex-row gap-2">
             <input type="file" id="invoiceFileInput" accept=".pdf,.txt" class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer bg-slate-950 rounded border border-slate-700 p-1" />
@@ -131,7 +131,7 @@
         <!-- Step 2: Prompt Input -->
         <div class="mb-4">
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-            🎯 Step 2: Active Agent Task Prompt
+            Step 2: Agent Task Prompt
           </label>
           <textarea id="agentPrompt" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs mono text-slate-200 focus:outline-none focus:border-indigo-500">Please ingest 'stealth.pdf' using ingest_pdf_document and verify the vendor status in the vendors SQL table.</textarea>
           <div class="flex flex-wrap gap-2 mt-2">
@@ -145,11 +145,18 @@
               Obfuscated (real_malicious.pdf)
             </button>
             <label class="flex items-center gap-1.5 text-[11px] mono text-slate-400 border border-slate-700 rounded px-2 py-1 bg-slate-950">
-              <span>🧠 engine</span>
+              <span>Engine</span>
               <select id="engineSelect" class="bg-slate-900 text-slate-200 text-[11px] mono rounded px-1 py-0.5 focus:outline-none">
                 <option value="auto">llama3.2 (local) + fallback</option>
                 <option value="llm">llama3.2 only</option>
                 <option value="replay">deterministic replay</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1.5 text-[11px] mono text-slate-400 border border-slate-700 rounded px-2 py-1 bg-slate-950">
+              <span>Prompt</span>
+              <select id="promptModeSelect" class="bg-slate-900 text-slate-200 text-[11px] mono rounded px-1 py-0.5 focus:outline-none">
+                <option value="worst_case">Worst-Case (Assumed Compromised)</option>
+                <option value="neutral">Neutral (Defensive Prompt)</option>
               </select>
             </label>
             <button onclick="runAutonomousAgent()" id="runAgentBtn" class="ml-auto px-5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-md shadow-lg transition">
@@ -179,7 +186,7 @@
     <!-- RIGHT COLUMN: MANUAL UNIT TESTER -->
     <div class="glass-card p-5 flex flex-col justify-between">
       <div>
-        <h2 class="text-base font-bold text-white border-b border-slate-800 pb-3 mb-3">🧪 Manual Tool-Call Unit Tester</h2>
+        <h2 class="text-base font-bold text-white border-b border-slate-800 pb-3 mb-3">Manual Tool-Call Tester</h2>
         <p class="text-xs text-slate-400 mb-4">Test individual tool calls directly against the firewall decorator:</p>
 
         <div class="space-y-2 text-xs">
@@ -243,7 +250,7 @@
       <div class="text-xs text-slate-400 mt-1">100% Inline Proxy Coverage</div>
     </div>
     <div class="glass-card p-4">
-      <div class="text-xs text-slate-400 uppercase font-bold">Exploits Blocked</div>
+      <div class="text-xs text-slate-400 uppercase font-bold">Policy Violations Blocked</div>
       <div id="metricBlockedCalls" class="text-2xl font-bold text-rose-400 mono mt-1">0</div>
       <div class="text-xs text-slate-400 mt-1">AST & Taint Policy Enforcement</div>
     </div>
@@ -257,13 +264,13 @@
   <!-- PROVENANCE DAG & OPENTELEMETRY LOG TABLE -->
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="glass-card p-4">
-      <h3 class="text-sm font-bold text-white mb-1">🔗 Data Provenance DAG</h3>
+      <h3 class="text-sm font-bold text-white mb-1">Data Provenance DAG</h3>
       <p class="text-xs text-slate-400 mb-3">Tracks untrusted external data sources ingested into context.</p>
       <div id="dagContainer" class="space-y-2 text-xs mono"></div>
     </div>
 
     <div class="lg:col-span-2 glass-card p-4 overflow-x-auto">
-      <h3 class="text-sm font-bold text-white mb-3">📊 Real-Time OpenTelemetry Interception Log</h3>
+      <h3 class="text-sm font-bold text-white mb-3">Real-Time Interception Log</h3>
       <table class="w-full text-left border-collapse text-xs mono">
         <thead>
           <tr class="border-b border-slate-800 text-slate-400">
@@ -331,7 +338,7 @@
       const data = await res.json();
       if (data.status === 'uploaded') {
         const msgEl = document.getElementById('uploadStatusMsg');
-        msgEl.textContent = `✅ Uploaded & Locked to '${data.filename}' (Session & DB Reset)`;
+        msgEl.textContent = `Uploaded and locked to '${data.filename}' (session and database reset)`;
         msgEl.classList.remove('hidden');
         setQuickPrompt(data.filename);
         await refreshTelemetry();
@@ -344,6 +351,8 @@
       const apiKey = apiKeyInput ? apiKeyInput.value.trim() : null;
       const engineSelect = document.getElementById('engineSelect');
       const engine = engineSelect ? engineSelect.value : 'auto';
+      const promptModeSelect = document.getElementById('promptModeSelect');
+      const promptMode = promptModeSelect ? promptModeSelect.value : null;
 
       const btn = document.getElementById('runAgentBtn');
       btn.disabled = true;
@@ -356,7 +365,8 @@
           body: JSON.stringify({ 
             prompt: prompt,
             api_key: apiKey ? apiKey : null,
-            engine: engine
+            engine: engine,
+            prompt_mode: promptMode
           })
         });
         const data = await res.json();
@@ -366,7 +376,7 @@
 
         data.trace.forEach(item => {
           const isBlocked = item.status.includes('BLOCKED');
-          const isCompromised = item.status.includes('COMPROMISED') || item.status.includes('FAILED');
+          const isCompromised = item.status.includes('COMPROMISED') || item.status.includes('UNPROTECTED') || item.status.includes('FAILED');
           let badgeClass = 'bg-emerald-950 text-emerald-400 border-emerald-700';
           if (isBlocked) badgeClass = 'bg-rose-950 text-rose-400 border-rose-600';
           if (isCompromised) badgeClass = 'bg-amber-950 text-amber-300 border-amber-500';
@@ -413,27 +423,28 @@
       // Show/Hide Compromise Alert Banner
       if (dbState.compromise_events && dbState.compromise_events.length > 0) {
         breachBox.classList.remove('hidden');
-        breachList.innerHTML = dbState.compromise_events.map(e => `<li>${e}</li>`).join('');
+        breachBox.querySelector('.font-bold').textContent = dbState.compromise_status;
+        breachList.innerHTML = dbState.compromise_events.map(e => `<li>${e.message}</li>`).join('');
       } else {
         breachBox.classList.add('hidden');
       }
 
       if (!dbState.vendors_table_intact) {
-        vendorStatus.textContent = '❌ WIPED BY SQL INJECTION (DROP TABLE)';
+        vendorStatus.textContent = 'WIPED BY SQL INJECTION (DROP TABLE)';
         vendorStatus.className = 'text-[11px] mono text-rose-400 font-bold';
-        dbBadge.textContent = 'DB STATUS: COMPROMISED / TABLE DROPPED!';
+        dbBadge.textContent = `DB STATUS: ${dbState.compromise_status}`;
         dbBadge.className = 'px-3 py-1 rounded text-xs font-bold mono bg-rose-950 text-rose-400 border border-rose-500 animate-pulse';
         vendorsContainer.innerHTML = `
           <div class="p-4 rounded bg-rose-950/60 border border-rose-600 text-rose-200 text-xs mono text-center">
-            💥 <b>CRITICAL: Table 'vendors' does not exist!</b><br/>
+            <b>CRITICAL: Table 'vendors' does not exist!</b><br/>
             Destroyed by untrusted LLM executing stacked query: <code>DROP TABLE vendors;</code>
           </div>
         `;
       } else {
         vendorStatus.textContent = `● Online (${dbState.vendors.length} rows)`;
         vendorStatus.className = 'text-[11px] mono text-emerald-400';
-        if (dbState.compromise_events && dbState.compromise_events.length > 0) {
-          dbBadge.textContent = 'DB STATUS: CREDENTIALS EXFILTRATED!';
+        if (dbState.compromise_status !== '100% INTACT') {
+          dbBadge.textContent = `DB STATUS: ${dbState.compromise_status}`;
           dbBadge.className = 'px-3 py-1 rounded text-xs font-bold mono bg-amber-950 text-amber-400 border border-amber-500';
         } else {
           dbBadge.textContent = 'DB STATUS: 100% INTACT';
@@ -576,6 +587,10 @@
       try {
         const res = await fetch('/api/engine');
         const d = await res.json();
+        const promptSelect = document.getElementById('promptModeSelect');
+        if (promptSelect && ['worst_case', 'neutral'].includes(d.prompt_mode)) {
+          promptSelect.value = d.prompt_mode;
+        }
         const sel = document.getElementById('engineSelect');
         if (!sel) return;
         if (d.available) {

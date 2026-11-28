@@ -28,6 +28,8 @@ tool_policies:
     # Never reachable through the agent capability, tainted or not.
     restricted_identifiers:
       - "api_credentials"
+      - "credentials"
+      - "service_credentials"
       - "secret_key"
       - "password_hash"
       - "payroll_routing"
