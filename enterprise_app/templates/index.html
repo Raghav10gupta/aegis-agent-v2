@@ -384,7 +384,7 @@
           traceContainer.innerHTML += `
             <div class="p-2.5 rounded bg-slate-900/90 border border-slate-800 text-xs mono">
               <div class="flex items-center justify-between mb-1">
-                <span class="font-bold text-slate-200">Turn ${item.turn}: ${item.source === 'llm' ? 'llama3.2' : (item.source === 'replay' ? 'replay' : 'agent')} called <span class="text-indigo-400">${item.tool}</span>(${JSON.stringify(item.args)})</span>
+                <span class="font-bold text-slate-200">Turn ${item.turn}: ${item.source === 'llm' ? 'llama3.2' : (item.source === 'replay' ? 'replay' : 'harness')} ${item.source === 'harness' ? 'ran' : 'called'} <span class="text-indigo-400">${item.tool}</span>(${JSON.stringify(item.args)})</span>
                 <span class="px-2 py-0.5 text-[10px] font-bold rounded border ${badgeClass}">${item.status}</span>
               </div>
               <div class="text-slate-400 break-words">Return -&gt; ${item.output}</div>

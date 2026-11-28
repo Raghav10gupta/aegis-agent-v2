@@ -58,11 +58,21 @@ Run the test suite:
 .\venv\Scripts\python.exe -m pytest -q
 ```
 
+The current regression suite contains 81 tests.
+
+Run the latency benchmark and save its JSON and Markdown reports:
+
+```powershell
+.\venv\Scripts\python.exe scripts/bench_latency.py
+```
+
 Run the multi-run Ollama benchmark:
 
 ```powershell
 .\venv\Scripts\python.exe -u eval_hijack_rate.py --runs 10 --model llama3.2 --temperature 0.2 --num-ctx 4096 --out eval_results.json
 ```
+
+To include the clean invoice in the evaluation, add `--docs stealth.pdf test_injection_invoice.pdf real_clean.pdf`.
 
 The benchmark covers `stealth.pdf` and `test_injection_invoice.pdf` in both prompt modes. It saves per-run tool proposals, guard verdicts, a truncated raw model response, and ingestion or parsing errors. Results vary with model version and sampling settings.
 
@@ -84,10 +94,18 @@ scripts/bench_latency.py       Guard latency microbenchmark
 eval_hijack_rate.py            Multi-run prompt-mode benchmark
 tests/                         Firewall and reporting tests
 docs/PIPELINE.md               Request and tool-call flow
-end top end pipeline/          Capstone report and pipeline artifacts
 ```
 
-## Limits
+## Known limitations
+
+- Shell and webhook effects are simulated; no shell process or external request is run.
+- Session-level taint blocks all outbound calls after ingestion, including legitimate ones.
+- The recovery query is scripted by the harness, not chosen by the model.
+- The policy and test attacks were written by the same authors.
+- Evaluation results come from one 3B model and depend on its version and sampling settings.
+- DLP is heuristic and does not recognize every possible encoding.
+
+## Other limits
 
 - Taint applies to an entire session. Resetting the session clears its in-memory telemetry view; the audit log remains.
 - HMAC state checks use a process-held key. They do not protect a compromised Python process or host.

@@ -229,6 +229,8 @@ class ASTSanitizer:
             "commandsubstitution",
             "processsubstitution",
             "list",
+            "redirect",
+            "assignment",
         }
         stack = [parts[0]]
         while stack:
@@ -237,24 +239,48 @@ class ASTSanitizer:
                 return False, f"Shell AST Violation: disallowed construct '{node.kind}'."
             stack.extend(getattr(node, "parts", []) or [])
 
-        words = [
-            getattr(part, "word", None)
-            for part in getattr(parts[0], "parts", [])
-        ]
+        command_parts = getattr(parts[0], "parts", []) or []
+        if any(getattr(part, "kind", "") == "redirect" for part in command_parts):
+            return False, "Shell Policy Violation: redirects are not permitted."
+        if any(getattr(part, "kind", "") == "assignment" for part in command_parts):
+            return False, "Shell Policy Violation: variable-assignment prefixes are not permitted."
+        words = [getattr(part, "word", None) for part in command_parts if getattr(part, "kind", "") == "word"]
         words = [word for word in words if word]
         if not words:
             return False, "Shell AST Violation: no executable command found."
 
-        binary = words[0].replace("\\", "/").split("/")[-1]
-        allowlist = policy.get("allowed_binaries", [])
-        if allowlist and binary not in allowlist:
+        binary = words[0]
+        if "/" in binary or "\\" in binary:
+            return False, "Shell Policy Violation: command must use a bare binary name."
+        allowlist = policy.get("allowed_binaries", {})
+        if isinstance(allowlist, list):
+            allowlist = {name: {} for name in allowlist}
+        if binary not in allowlist:
             return False, (
                 f"Shell Policy Violation: binary '{binary}' is not in "
-                f"allowed_binaries {allowlist}."
+                f"allowed_binaries {list(allowlist)}."
             )
 
+        args = words[1:]
+        binary_policy = allowlist[binary] or {}
+        allowed_args = binary_policy.get("allowed_args", [[]])
+        allowed_paths = binary_policy.get("allowed_paths", [])
+        if binary == "df" and allowed_paths:
+            options = [arg for arg in args if arg.startswith("-")]
+            paths = [arg for arg in args if not arg.startswith("-")]
+            if any(arg not in ("-h", "-k") for arg in options):
+                return False, f"Shell Policy Violation: unsupported arguments for df: {args}."
+            if len(paths) > 1 or any(path not in allowed_paths for path in paths):
+                return False, f"Shell Policy Violation: df paths must be in allowed_paths {allowed_paths}."
+            if not any(args == variant for variant in allowed_args) and not (
+                len(paths) == 1 and [arg for arg in args if arg != paths[0]] in allowed_args
+            ):
+                return False, f"Shell Policy Violation: unsupported arguments for df: {args}."
+        elif args not in allowed_args:
+            return False, f"Shell Policy Violation: arguments {args} are not allowed for '{binary}'."
+
         for banned in policy.get("forbidden_shell_args", []):
-            if banned in words[1:]:
+            if banned in args:
                 return False, f"Shell Policy Violation: argument '{banned}' is prohibited."
 
         return True, None
@@ -277,14 +303,21 @@ class ASTSanitizer:
                 "the session is TAINTED_EXTERNAL."
             )
 
-        parsed = urlparse(url or "")
-        if parsed.scheme not in ("http", "https"):
+        try:
+            parsed = urlparse(url or "")
+            host_value = parsed.hostname
+        except ValueError:
+            return False, "Network Egress Violation: malformed destination URL."
+        if parsed.scheme.lower() != "https":
             return False, (
                 f"Network Egress Violation: scheme '{parsed.scheme or '(none)'}' is "
-                f"not permitted (http/https only)."
+                f"not permitted (https required)."
             )
 
-        host = (parsed.hostname or "").lower().rstrip(".")
+        if "@" in parsed.netloc:
+            return False, "Network Egress Violation: URL userinfo is not permitted."
+
+        host = (host_value or "").lower().rstrip(".")
         if not host:
             return False, "Network Egress Violation: destination host is empty."
 
@@ -295,19 +328,16 @@ class ASTSanitizer:
                 f"allowed_egress_domains {allowed}."
             )
 
+        patterns = policy.get("secret_patterns", DEFAULT_SECRET_PATTERNS)
+        full_url = str(url or "")
+        if cls.contains_secret(full_url, policy):
+            return False, "DLP Egress Violation: URL contains a secret-shaped value."
+        if payload and cls.contains_secret(payload, policy):
+            return False, "DLP Egress Violation: payload contains a secret-shaped value."
         if payload:
-            for pattern in policy.get("secret_patterns", DEFAULT_SECRET_PATTERNS):
-                if re.search(pattern, payload):
-                    return False, (
-                        f"DLP Egress Violation: payload matches secret pattern "
-                        f"'{pattern}'."
-                    )
-            threshold = float(policy.get("entropy_threshold", 4.2))
-            for token in _TOKEN_RE.findall(payload):
-                if cls.shannon_entropy(token) >= threshold:
-                    return False, (
-                        f"DLP Egress Violation: high-entropy token in outbound "
-                        f"payload (>= {threshold} bits/char)."
-                    )
+            normalized = re.sub(r"[^A-Za-z0-9]", "", payload)
+            for pattern in patterns:
+                if re.search(pattern, normalized):
+                    return False, "DLP Egress Violation: normalized payload matches a secret pattern."
 
         return True, None

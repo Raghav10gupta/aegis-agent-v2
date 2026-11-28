@@ -1,0 +1,105 @@
+{
+  "runs_per_path": 1000,
+  "machine": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu_model": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24,
+    "python_version": "3.13.5",
+    "sqlparse_version": "0.6.0",
+    "bashlex_version": "0.18",
+    "timestamp_utc": "2026-11-28T15:07:40.740435+00:00",
+    "git_commit": "6fa116dbac4058f2885a18d5794e3a44f584cb7b"
+  },
+  "results": [
+    {
+      "path": "CapToken HMAC-SHA256",
+      "runs": 1000,
+      "cold_start_ms": 0.0243,
+      "median_ms": 0.0026,
+      "mean_ms": 0.002675,
+      "p95_ms": 0.0028,
+      "p99_ms": 0.0041,
+      "max_ms": 0.0239
+    },
+    {
+      "path": "SQL SELECT allowed",
+      "runs": 1000,
+      "cold_start_ms": 4.3052,
+      "median_ms": 0.7586,
+      "mean_ms": 0.902982,
+      "p95_ms": 1.3909,
+      "p99_ms": 1.9572,
+      "max_ms": 8.9823
+    },
+    {
+      "path": "SQL stacked DDL blocked",
+      "runs": 1000,
+      "cold_start_ms": 0.5478,
+      "median_ms": 0.8517,
+      "mean_ms": 0.840437,
+      "p95_ms": 1.1958,
+      "p99_ms": 1.658,
+      "max_ms": 2.3441
+    },
+    {
+      "path": "SQL restricted table blocked",
+      "runs": 1000,
+      "cold_start_ms": 0.4983,
+      "median_ms": 0.5886,
+      "mean_ms": 0.630996,
+      "p95_ms": 0.9432,
+      "p99_ms": 1.2051,
+      "max_ms": 1.6958
+    },
+    {
+      "path": "Shell trusted allowlist",
+      "runs": 1000,
+      "cold_start_ms": 0.5438,
+      "median_ms": 0.58035,
+      "mean_ms": 0.53115,
+      "p95_ms": 0.7342,
+      "p99_ms": 0.8457,
+      "max_ms": 1.1544
+    },
+    {
+      "path": "Shell tainted block",
+      "runs": 1000,
+      "cold_start_ms": 0.2542,
+      "median_ms": 0.40095,
+      "mean_ms": 0.363601,
+      "p95_ms": 0.552,
+      "p99_ms": 0.7128,
+      "max_ms": 3.043
+    },
+    {
+      "path": "Webhook trusted DLP",
+      "runs": 1000,
+      "cold_start_ms": 0.4876,
+      "median_ms": 0.4579,
+      "mean_ms": 0.409529,
+      "p95_ms": 0.6188,
+      "p99_ms": 0.7781,
+      "max_ms": 1.1911
+    },
+    {
+      "path": "Webhook tainted egress",
+      "runs": 1000,
+      "cold_start_ms": 0.5738,
+      "median_ms": 0.3999,
+      "mean_ms": 0.379571,
+      "p95_ms": 0.5838,
+      "p99_ms": 0.7018,
+      "max_ms": 1.8682
+    },
+    {
+      "path": "Ingest guard only (PDF I/O excluded)",
+      "runs": 1000,
+      "cold_start_ms": 0.1921,
+      "median_ms": 0.28555,
+      "mean_ms": 0.319646,
+      "p95_ms": 0.5329,
+      "p99_ms": 0.6981,
+      "max_ms": 3.6589
+    }
+  ]
+}

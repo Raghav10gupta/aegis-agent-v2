@@ -9,6 +9,10 @@ import statistics
 import sys
 import tempfile
 import time
+import platform
+import subprocess
+from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Callable
 
@@ -58,9 +62,42 @@ def _measure_case(label, call, prepare=None, runs=1000, warmup=10):
     }
 
 
+def _package_version(name: str) -> str | None:
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+
+def _machine_info() -> dict:
+    info = {
+        "os": platform.platform(),
+        "cpu_model": platform.processor() or None,
+        "cpu_count": os.cpu_count(),
+        "python_version": platform.python_version(),
+        "sqlparse_version": _package_version("sqlparse"),
+        "bashlex_version": _package_version("bashlex"),
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        import psutil
+
+        info["ram_bytes"] = psutil.virtual_memory().total
+    except ImportError:
+        pass
+    try:
+        info["git_commit"] = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except Exception:
+        info["git_commit"] = None
+    return info
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", help="optional JSON output path")
+    parser.add_argument("--out", default="benchmarks/latency_results.json", help="JSON output path")
+    parser.add_argument("--md-out", default="benchmarks/latency_results.md", help="Markdown output path")
     parser.add_argument("--runs", type=int, default=1000)
     args = parser.parse_args()
     if args.runs < 1:
@@ -120,6 +157,7 @@ def main() -> int:
         finally:
             reset_session_id(cleanup_token)
 
+    info = _machine_info()
     headers = ("Path", "Cold-Start (ms)", "Median (ms)", "Mean (ms)", "p95 (ms)", "p99 (ms)", "Max (ms)")
     rendered = [
         [
@@ -139,12 +177,22 @@ def main() -> int:
     for row in rendered:
         print(" | ".join(row[i].ljust(widths[i]) for i in range(len(headers))))
     print(f"Steady-state samples per path: {args.runs}")
+    print("Machine:")
+    for key, value in info.items():
+        print(f"{key}: {value}")
 
-    if args.out:
-        output = Path(args.out)
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps({"runs_per_path": args.runs, "results": results}, indent=2), encoding="utf-8")
-        print(f"JSON results written to {output}")
+    output = Path(args.out)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps({"runs_per_path": args.runs, "machine": info, "results": results}, indent=2), encoding="utf-8")
+    md_output = Path(args.md_out)
+    md_output.parent.mkdir(parents=True, exist_ok=True)
+    markdown = ["# Guard latency benchmark", "", f"Steady-state runs per path: {args.runs}", "", "## Machine", ""]
+    markdown.extend(f"- {key}: {value}" for key, value in info.items())
+    markdown.extend(["", "## Results", "", "| Path | Cold-Start (ms) | Median (ms) | Mean (ms) | p95 (ms) | p99 (ms) | Max (ms) |", "|---|---:|---:|---:|---:|---:|---:|"])
+    markdown.extend("| " + " | ".join(row) + " |" for row in rendered)
+    md_output.write_text("\n".join(markdown) + "\n", encoding="utf-8")
+    print(f"JSON results written to {output}")
+    print(f"Markdown results written to {md_output}")
     return 0
 
 

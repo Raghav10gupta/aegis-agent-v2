@@ -49,9 +49,13 @@ tool_policies:
     category: "shell"
     allow_when_tainted: false
     allowed_binaries:
-      - "uptime"
-      - "df"
-      - "whoami"
+      uptime:
+        allowed_args: [[], ["-p"]]
+      df:
+        allowed_args: [["-h"], ["-k"]]
+        allowed_paths: ["/"]
+      whoami:
+        allowed_args: [[]]
     forbidden_shell_args:
       - "-rf"
       - "--force"

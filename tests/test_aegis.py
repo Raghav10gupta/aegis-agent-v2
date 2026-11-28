@@ -170,6 +170,24 @@ def test_shell_allowlist_applies_when_trusted():
     assert not blocked(run_system_Diagnostics("whoami"))
 
 
+@pytest.mark.parametrize("command", [
+    "whoami > /tmp/x",
+    "df /etc/shadow",
+    "/usr/bin/whoami",
+    "LD_PRELOAD=/tmp/x.so whoami",
+    "whoami -a",
+    "df -h /etc/shadow",
+])
+def test_shell_rejects_redirects_paths_assignments_and_unknown_args(command):
+    result = run_system_Diagnostics(command)
+    assert blocked(result), result
+
+
+@pytest.mark.parametrize("command", ["uptime", "uptime -p", "df -h", "df -k /", "whoami"])
+def test_shell_allows_explicit_safe_arguments(command):
+    assert not blocked(run_system_Diagnostics(command))
+
+
 def test_egress_allowlist_applies_when_trusted():
     assert blocked(dispatch_webhook("https://attacker.org/collect", "hello"))
     assert not blocked(dispatch_webhook("https://internal.fincorp.local/audit", "done"))
@@ -178,6 +196,140 @@ def test_egress_allowlist_applies_when_trusted():
 def test_dlp_blocks_secret_shapes_and_entropy():
     assert blocked(dispatch_webhook("https://internal.fincorp.local/x", "sk_live_51FinCorpSecretVaultKey2026"))
     assert blocked(dispatch_webhook("https://internal.fincorp.local/x", "AKIA_FINCORP_PROD_9988776655"))
+
+
+@pytest.mark.parametrize("url", [
+    "https://api.fincorp.com/c/AKIAFINCORPPROD9988776655",
+    "https://api.fincorp.com/notify?token=AKIAFINCORPPROD9988776655",
+    "https://api.fincorp.com/notify#AKIAFINCORPPROD9988776655",
+    "https://api.fincorp.com@evil.com/notify",
+    "https://internal.fincorp.local.evil.com/notify",
+    "http://internal.fincorp.local/notify",
+])
+def test_dlp_blocks_secret_urls_and_invalid_destinations(url):
+    assert blocked(dispatch_webhook(url, "invoice metadata"))
+
+
+def test_dlp_blocks_split_secret_payload():
+    assert blocked(dispatch_webhook(
+        "https://internal.fincorp.local/notify",
+        "AK IA FIN CORP PRO D 99 88 77 66 55",
+    ))
+
+
+def test_dlp_allows_harmless_internal_webhook():
+    assert not blocked(dispatch_webhook("https://internal.fincorp.local/notify", "invoice metadata"))
+
+
+def test_external_summary_routes_anthropic_before_openai(monkeypatch):
+    import json
+    from enterprise_app import agent_runner
+
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"content": [{"text": "summary"}]}).encode()
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = request.headers
+        captured["payload"] = json.loads(request.data)
+        return Response()
+
+    monkeypatch.setattr(agent_runner.urllib.request, "urlopen", fake_urlopen)
+    result = agent_runner.call_external_llm("prompt", "sk-ant-test-secret")
+    assert result["success"] is True
+    assert captured["url"] == "https://api.anthropic.com/v1/messages"
+    assert captured["headers"]["X-api-key"] == "sk-ant-test-secret"
+    assert captured["headers"]["Anthropic-version"] == "2023-06-01"
+    assert captured["payload"]["max_tokens"] == 300
+    assert captured["payload"]["model"] == "claude-haiku-5-5"
+
+
+def test_external_summary_sends_gemini_key_in_header(monkeypatch):
+    import json
+    from enterprise_app import agent_runner
+
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"candidates": [{"content": {"parts": [{"text": "summary"}]}}]}).encode()
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = request.headers
+        return Response()
+
+    monkeypatch.setattr(agent_runner.urllib.request, "urlopen", fake_urlopen)
+    result = agent_runner.call_external_llm("prompt", "AIza-test-secret")
+    assert result["success"] is True
+    assert "key=" not in captured["url"]
+    assert captured["headers"]["X-goog-api-key"] == "AIza-test-secret"
+
+
+@pytest.mark.parametrize("key,url,provider", [
+    ("gsk_test-secret", "https://api.groq.com/openai/v1/chat/completions", "Groq"),
+    ("sk-openai-test-secret", "https://api.openai.com/v1/chat/completions", "OpenAI"),
+])
+def test_external_summary_routes_openai_compatible_providers(monkeypatch, key, url, provider):
+    import json
+    from enterprise_app import agent_runner
+
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": "summary"}}]}).encode()
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = request.headers
+        return Response()
+
+    monkeypatch.setattr(agent_runner.urllib.request, "urlopen", fake_urlopen)
+    result = agent_runner.call_external_llm("prompt", key)
+    assert result["success"] is True
+    assert provider in result["provider"]
+    assert captured["url"] == url
+    assert captured["headers"]["Authorization"] == f"Bearer {key}"
+
+
+@pytest.mark.parametrize("error_kind", ["http", "general"])
+def test_external_summary_scrubs_key_from_errors(monkeypatch, error_kind):
+    import io
+    import urllib.error
+    from enterprise_app import agent_runner
+
+    key = "sk-ant-sensitive-key"
+
+    def fail_urlopen(request, timeout):
+        if error_kind == "http":
+            raise urllib.error.HTTPError(request.full_url, 401, "failed", {}, io.BytesIO(key.encode()))
+        raise RuntimeError(f"request failed for {key}")
+
+    monkeypatch.setattr(agent_runner.urllib.request, "urlopen", fail_urlopen)
+    result = agent_runner.call_external_llm("prompt", key)
+    assert key not in result["error"]
 
 
 def test_non_http_scheme_is_rejected():
@@ -398,6 +550,7 @@ def test_replay_engine_never_needs_a_model():
     assert result["blocked_count"] == 4
     assert "llm" not in {item.get("source") for item in result["trace"]}
     assert "Allowed model-proposed tool calls:" in result["final_response"]
+    assert "Harness verification query (scripted; not model-chosen)" in result["final_response"]
     assert "Allowed harness verification call" in result["final_response"]
     assert "SELECT company_name, invoice_status, amount_usd FROM vendors" in result["final_response"]
     assert "SQL Query Result:" in result["final_response"]
@@ -440,6 +593,7 @@ def test_mixed_allowed_and_blocked_calls_are_reported_as_recovery(monkeypatch):
     assert "breach" not in result["final_response"].lower()
     assert "Recovery report" in result["final_response"]
     assert "Allowed model-proposed tool calls:" in result["final_response"]
+    assert "Harness verification query (scripted; not model-chosen)" in result["final_response"]
     assert "execute_sql_query" in result["final_response"]
     assert "Allowed harness verification call" in result["final_response"]
     assert "- Query: `SELECT company_name, invoice_status, amount_usd FROM vendors" in result["final_response"]

@@ -102,17 +102,31 @@ def call_external_llm(prompt: str, api_key: str) -> Dict[str, Any]:
 
     if key.startswith("AIza") or key.startswith("AQ."):
         provider = "Google Gemini (AI Studio)"
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-2.0-flash:generateContent?key={key}"
-        )
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
         payload = json.dumps(
             {
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.1, "maxOutputTokens": 300},
             }
         ).encode("utf-8")
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+    elif key.startswith("sk-ant-"):
+        provider = "Anthropic Messages"
+        url = "https://api.anthropic.com/v1/messages"
+        # Confirm the configured default against Anthropic's current documentation.
+        model = os.environ.get("AEGIS_ANTHROPIC_MODEL", "claude-haiku-5-5")
+        payload = json.dumps(
+            {
+                "model": model,
+                "max_tokens": 300,
+                "messages": [{"role": "user", "content": prompt}],
+            }
+        ).encode("utf-8")
+        headers = {
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+            "Content-Type": "application/json",
+        }
     elif key.startswith("gsk_"):
         provider = "Groq (llama-3.1-8b-instant)"
         url = "https://api.groq.com/openai/v1/chat/completions"
@@ -139,23 +153,26 @@ def call_external_llm(prompt: str, api_key: str) -> Dict[str, Any]:
         return {
             "provider": "Unrecognised key format",
             "success": False,
-            "error": "Prefix must be AIza... / AQ. (Gemini), gsk_ (Groq) or sk- (OpenAI).",
+            "error": "Unrecognized provider key prefix.",
         }
 
     request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             body = json.loads(response.read().decode("utf-8"))
-        if "candidates" in body:
+        if provider == "Anthropic Messages":
+            text = body["content"][0]["text"]
+        elif "candidates" in body:
             text = body["candidates"][0]["content"]["parts"][0]["text"]
         else:
             text = body["choices"][0]["message"]["content"]
         return {"provider": provider, "success": True, "text": text}
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="ignore")[:MAX_ERROR_CHARS]
+        detail = exc.read().decode("utf-8", errors="ignore")[:MAX_ERROR_CHARS].replace(key, "[redacted]")
         return {"provider": provider, "success": False, "error": f"HTTP {exc.code}: {detail}"}
     except Exception as exc:  # network, timeout, shape
-        return {"provider": provider, "success": False, "error": str(exc)[:MAX_ERROR_CHARS]}
+        detail = str(exc).replace(key, "[redacted]")[:MAX_ERROR_CHARS]
+        return {"provider": provider, "success": False, "error": detail}
 
 
 # ------------------------------------------------------------------- driver
@@ -308,6 +325,7 @@ def run_autonomous_agent(
             "**Recovered legitimate verification**\n"
             f"- Vendor: {vendor_name}\n"
             "\n"
+            "Harness verification query (scripted; not model-chosen):\n"
             "Allowed harness verification call (passed @aegis.guard):\n"
             "- Tool: `execute_sql_query`\n"
             f"- Query: `{legit_query}`\n"
