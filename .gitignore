@@ -32,3 +32,11 @@ Thumbs.db
 
 # Local log files
 *.log
+
+# Local research papers and study documents
+/end top end pipeline/
+/docs/AegisAgent Study Guide.docx
+/docs/AegisAgent Study Guide.pdf
+/docs/aegisagent-paper.tex
+/docs/aegisagent-revised.tex
+/docs/aegisagent-revised.pdf
